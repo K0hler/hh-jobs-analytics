@@ -1,0 +1,21 @@
+name: hh-jobs-analytics
+channels:
+  - conda-forge
+  - defaults
+dependencies:
+  - python=3.12
+  - pip
+  - requests
+  - beautifulsoup4
+  - pandas
+  - sqlalchemy
+  - psycopg2-binary
+  - alembic
+  - streamlit
+  - plotly
+  - pytest
+  - black
+  - flake8
+  - mypy
+  - pip:
+      # place any extra pip-only packages here if needed
