@@ -47,6 +47,35 @@ HH Jobs Analytics - это проект обработки данных, пре�
 - Установленный Anaconda или Miniconda
 - Docker (опционально, для PostgreSQL)
 
+## HH.ru Scraper
+
+A Python script to scrape job listings from HH.ru with the following features:
+- Accepts search parameters (search text, area, pagination settings)
+- Uses proper headers to mimic a browser
+- Handles pagination with delays between requests
+- Parses JSON response from HH API
+- Saves results in NDJSON format
+- Includes retry logic for network errors
+- Logs progress and errors
+
+### Usage
+
+To run the scraper:
+
+```bash
+python src/scraper/hh_scraper.py --search "Data Engineer" --area "Moscow" --max_pages 5
+```
+
+For more options:
+
+```bash
+python src/scraper/hh_scraper.py --help
+```
+
+### Предварительные требования
+- Установленный Anaconda или Miniconda
+- Docker (опционально, для PostgreSQL)
+
 ### Настройка окружения
 
 1. Клонируйте репозиторий:
@@ -183,3 +212,59 @@ data/raw/
 ## Лицензия
 
 Этот проект лицензирован под лицензией MIT - см. файл [LICENSE](LICENSE) для получения подробной информации.
+
+## Database Setup
+
+The project uses SQLAlchemy models to store job vacancies data with the following schema:
+
+- `Vacancy`: Contains job vacancy information (id, title, employer, area, salary_from, salary_to, currency, published_at, description, url, scraped_at)
+- `Skill`: Contains skill information (id, name) 
+- `VacancySkill`: Junction table for many-to-many relationship between vacancies and skills
+
+### Environment Configuration
+
+Create a `.env` file with your database configuration:
+
+```bash
+# PostgreSQL Configuration (optional - SQLite is used by default)
+POSTGRES_HOST=localhost
+POSTGRES_DB=hh_jobs
+POSTGRES_USER=postgres
+POSTGRES_PASSWORD=postgres
+POSTGRES_PORT=5432
+
+# For SQLite (local development) - optional
+SQLITE_DB_PATH=jobs.db
+```
+
+### Creating Database Tables
+
+You can initialize the database tables using one of these methods:
+
+1. Using the init script:
+   ```bash
+   python -m src.db.init_db
+   ```
+
+2. Using Alembic migrations:
+   ```bash
+   # Generate a new migration (first time setup)
+   alembic revision --autogenerate -m "Initial migration"
+   
+   # Apply migrations
+   alembic upgrade head
+   ```
+
+### Loading Data
+
+To load job data from ndjson files in `data/raw/` to the database:
+
+```bash
+python -m src.etl.load_to_db
+```
+
+This script will:
+- Read all .ndjson files from the data/raw directory
+- Deduplicate records by vacancy ID
+- Parse salary fields to numeric format
+- Load data into PostgreSQL or SQLite (based on configuration)

@@ -18,4 +18,5 @@ dependencies:
   - flake8
   - mypy
   - pip:
-      # place any extra pip-only packages here if needed
+      - ndjson
+      - python-dotenv
