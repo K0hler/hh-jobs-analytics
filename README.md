@@ -1,5 +1,10 @@
 # HH Jobs Analytics
 
+[![Build Status](https://github.com/username/hh-jobs-analytics/workflows/CI/badge.svg)](https://github.com/username/hh-jobs-analytics/actions?query=workflow%3ACI)
+[![Tests](https://github.com/username/hh-jobs-analytics/workflows/CI/badge.svg)](https://github.com/username/hh-jobs-analytics/actions?query=workflow%3ATests)
+[![Python Version](https://img.shields.io/badge/python-3.9+-blue.svg)](https://www.python.org/downloads/release/python-390/)
+[![License](https://img.shields.io/github/license/username/hh-jobs-analytics.svg)](LICENSE)
+
 ## Описание проекта
 
 HH Jobs Analytics - это проект обработки данных, предназначенный для HR-аналитики, в частности для анализа вакансий и зарплат с hh.ru. Проект направлен на:
@@ -10,6 +15,56 @@ HH Jobs Analytics - это проект обработки данных, пре�
 - Визуализацию результатов через интерактивную панель
 
 Этот проект демонстрирует практические навыки в области инженерии данных, включая веб-скрэпинг, ETL-процессы, очистку данных и аналитическую подачу результатов через дашборд.
+
+## Быстрый старт
+
+### Вариант 1: Установка с помощью Conda
+
+1. Клонируйте репозиторий:
+   ```bash
+   git clone <repository-url>
+   cd hh-jobs-analytics
+   ```
+
+2. Создайте conda-окружение:
+   ```bash
+   conda env create -f environment.yml
+   conda activate hh-jobs-analytics
+   ```
+
+3. Установите зависимости:
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+4. Запустите сбор данных (опционально):
+   ```bash
+   python -m src.scraper.main --search "Python" --area "Moscow" --max_pages 1
+   ```
+
+5. Запустите ETL процесс:
+   ```bash
+   python -m src.etl.pipeline
+   ```
+
+6. Запустите дашборд:
+   ```bash
+   streamlit run src/dashboard/app.py
+   ```
+
+### Вариант 2: Запуск с Docker
+
+1. Соберите и запустите сервисы:
+   ```bash
+   docker-compose -f docker/docker-compose.yml up -d
+   ```
+
+2. Приложение будет доступно по адресу: http://localhost:8501
+
+3. Запустите сбор данных (опционально):
+   ```bash
+   docker-compose -f docker/docker-compose.yml run scraper-worker python src/scraper/hh_scraper.py --search "Python" --area "Moscow" --max_pages 1
+   ```
 
 ## Технологический стек
 
@@ -22,30 +77,95 @@ HH Jobs Analytics - это проект обработки данных, пре�
 - **Контроль версий** - Git
 - **Контейнеризация** - Docker (опционально)
 
-## Схема ETL
+## Архитектура приложения
 
 ```
-┌─────────────────┐    ┌──────────────────┐    ┌─────────────────┐    ┌─────────────────┐
-│   Сбор данных   │───▶│ Преобразование & │───▶│   Загрузка в    │───▶│   Панель        │
-│   с hh.ru       │    │   Очистка данных │    │   Базу данных   │    │   & Анализ      │
-└─────────────────┘    └──────────────────┘    └─────────────────┘    └─────────────────┘
-       │                       │                        │                        │
-       └───────────────────────┼────────────────────────┼────────────────────────┘
-                               │                        │
-                           Сырые данные           Обработанные данные
+┌─────────────────────────────────────────────────────────────────────────────────┐
+│                              HH Jobs Analytics System                           │
+├─────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                 │
+│  ┌─────────────┐    ┌─────────────┐    ┌─────────────┐    ┌─────────────────┐  │
+│  │   HH.ru     │───▶│   Scraper   │───▶│    ETL      │───▶│   PostgreSQL  │  │
+│  │   API       │    │   Worker    │    │  Pipeline   │    │   Database    │  │
+│  └─────────────┘    └─────────────┘    └─────────────┘    └─────────────────┘  │
+│         │                   │                   │                   │           │
+│         │                   └───────────────────┼───────────────────┘           │
+│         │                                       │                   │           │
+│         └───────────────────────────────────────┼───────────────────┘           │
+│                                                 │                               │
+│  ┌──────────────────────────────────────────────▼─────────────────────────────┐ │
+│  │                              Data Processing                               │ │
+│  │  ┌─────────────┐    ┌──────────────────┐    ┌──────────────────────────┐   │ │
+│  │  │Raw Data     │    │Transform &       │    │Analytics &               │   │ │
+│  │  │Storage      │───▶│Normalization     │───▶│Visualization             │   │ │
+│  │  │(NDJSON)     │    │(Pandas/Python)  │    │(Streamlit Dashboard)     │   │ │
+│  │  └─────────────┘    └──────────────────┘    └──────────────────────────┘   │ │
+│  └─────────────────────────────────────────────────────────────────────────────┘ │
+│                                                                                 │
+│  ┌─────────────────────────────────────────────────────────────────────────────┐ │
+│  │                         Deployment Options                                │ │
+│  │  ┌─────────────────┐    ┌─────────────────┐    ┌─────────────────────────┐ │ │
+│  │  │  Local Setup    │    │   Docker        │    │  Cloud Deployment     │ │ │
+│  │  │  (Conda)        │    │  (Compose)      │    │  (Kubernetes/AWS)     │ │ │
+│  │  └─────────────────┘    └─────────────────┘    └─────────────────────────┘ │ │
+│  └─────────────────────────────────────────────────────────────────────────────┘ │
+└─────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-Процесс следует типичному шаблону ETL:
-1. **Сбор**: Извлечение данных о вакансиях из API hh.ru или веб-страниц
-2. **Преобразование**: Очистка, нормализация и обработка данных
-3. **Загрузка**: Сохранение обработанных данных в базу данных PostgreSQL
-4. **Панель**: Представление инсайтов через интерактивное приложение Streamlit
+### Компоненты системы:
+
+1. **HH.ru API**: Источник данных для вакансий
+2. **Scraper Worker**: Собирает данные из API с заданными параметрами
+3. **ETL Pipeline**: Обрабатывает, трансформирует и загружает данные
+4. **PostgreSQL**: Хранит обработанные данные в структурированном виде
+5. **Data Processing**: Логика обработки и нормализации данных
+6. **Streamlit Dashboard**: Визуализация данных и аналитика
+7. **Deployment Options**: Поддержка локальной, Docker и облачной установки
 
 ## Установка и запуск
 
 ### Предварительные требования
 - Установленный Anaconda или Miniconda
 - Docker (опционально, для PostgreSQL)
+
+## Примеры команд для сбора и загрузки данных
+
+### Сбор данных
+
+Скрипт скрапинга позволяет собирать данные с HH.ru с различными параметрами:
+
+```bash
+# Базовый запуск
+python -m src.scraper.hh_scraper --search "Python" --area "Moscow" --max_pages 5
+
+# Поиск по нескольким ключевым словам
+python -m src.scraper.hh_scraper --search "Data Engineer" --area "Saint Petersburg" --max_pages 3
+
+# Поиск без указания региона (все регионы)
+python -m src.scraper.hh_scraper --search "Machine Learning" --max_pages 2
+
+# Запуск с кастомной директорией для сохранения
+python -m src.scraper.hh_scraper --search "Backend" --area "Novosibirsk" --output_dir "data/raw" --max_pages 1
+```
+
+### Загрузка и преобразование данных
+
+После сбора данных, выполните ETL процесс:
+
+```bash
+# Запуск полного ETL процесса
+python -m src.etl.transform
+
+# Загрузка в базу данных
+python -m src.etl.load_to_db
+
+# Использование Docker для ETL
+docker-compose -f docker/docker-compose.yml run scraper-worker python -m src.etl.load_to_db
+```
+
+### Использование данных для дашборда
+
+Дашборд автоматически использует данные из `data/processed/vacancies.parquet`. Убедитесь, что ETL процесс был запущен перед запуском дашборда.
 
 ## HH.ru Scraper
 
@@ -109,6 +229,59 @@ python src/scraper/hh_scraper.py --help
    python -m src.db.initialize
    ```
 
+## Взаимодействие с приложением
+
+### Streamlit Dashboard
+
+Приложение Streamlit запускается на http://localhost:8501 и предоставляет интерактивный интерфейс для анализа данных. 
+
+Для программного взаимодействия с дашбордом используйте возможности Streamlit для кэширования и параметров URL:
+
+```
+# Пример URL с параметрами фильтрации
+http://localhost:8501/?region=Moscow&keyword=Python&date_from=2023-01-01&date_to=2023-12-31
+```
+
+Приложение автоматически обновляет визуализации на основе фильтров.
+
+## Запуск с использованием Docker
+
+Проект также может быть запущен с использованием Docker и docker-compose.
+
+Для подробной информации о Docker конфигурации см. [docker/README.md](docker/README.md).
+
+### Требования
+- Установленный Docker
+- Установленный Docker Compose
+
+### Запуск приложения
+
+1. Для запуска всех сервисов (кроме scraper-worker, который запускается вручную):
+   ```bash
+   docker-compose -f docker/docker-compose.yml up -d
+   ```
+
+2. Приложение Streamlit будет доступно по адресу: `http://localhost:8501`
+
+3. Для запуска скрапера вручную (например, для сбора данных):
+   ```bash
+   docker-compose -f docker/docker-compose.yml run scraper-worker python src/scraper/hh_scraper.py --search "Python" --area "Moscow" --max_pages 5
+   ```
+
+4. Для остановки всех сервисов:
+   ```bash
+   docker-compose -f docker/docker-compose.yml down
+   ```
+
+### Использование сэмпл-данных
+
+Проект включает сэмпл-данные в файле `data/sample/sample_hh.ndjson` для быстрого старта. 
+При использовании Docker, данные из этого файла можно обработать с помощью ETL процесса:
+
+```bash
+docker-compose -f docker/docker-compose.yml run scraper-worker python -m src.etl.load_to_db
+```
+
 ### Запуск проекта
 
 1. Для запуска конвейера сбора данных:
@@ -147,6 +320,17 @@ data/raw/
 ├── job_listings_2024-10-25.json
 ├── job_listings_2024-10-26.json
 └── job_listings_2024-10-27.json
+```
+
+Для быстрого старта проект также включает сэмпл-данные в формате NDJSON:
+```
+data/sample/
+└── sample_hh.ndjson
+```
+
+Каждый NDJSON-файл содержит вакансии в формате HH.ru API (по одной вакансии на строку):
+```json
+{"id": "30001", "name": "Junior Python Developer", "employer": {"name": "Tech Corp"}, "area": {"name": "Moscow"}, "salary": {"from": 100000, "to": 150000, "currency": "RUR"}, "published_at": "2023-01-15T10:00:00+03:00", "alternate_url": "https://hh.ru/vacancy/30001", "key_skills": [{"name": "Python"}, {"name": "Django"}], "snippet": {"requirement": "Experience with Python and Django", "responsibility": "Develop web applications"}}
 ```
 
 Каждый JSON-файл содержит список вакансий со следующей схемой:

@@ -17,6 +17,7 @@ dependencies:
   - black
   - flake8
   - mypy
+  - pyarrow
   - pip:
       - ndjson
       - python-dotenv
