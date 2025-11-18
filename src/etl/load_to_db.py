@@ -5,6 +5,12 @@ import re
 from datetime import datetime
 from decimal import Decimal
 from typing import Dict, List, Set, Tuple
+import sys
+
+# Add the project root to the Python path to resolve the ModuleNotFoundError
+project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+if project_root not in sys.path:
+    sys.path.insert(0, project_root)
 
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
@@ -128,8 +134,9 @@ def deduplicate_records(records: List[Dict]) -> List[Dict]:
     unique_records = []
     
     for record in records:
-        vacancy_id = record.get('id')
-        if vacancy_id not in seen_ids:
+        # Handle both 'id' and 'vacancy_id' fields that might exist in the data
+        vacancy_id = record.get('id') or record.get('vacancy_id')
+        if vacancy_id and vacancy_id not in seen_ids:
             seen_ids.add(vacancy_id)
             unique_records.append(record)
     
@@ -174,7 +181,8 @@ def load_data_to_db():
         vacancy_ids = set()
         
         for record in unique_records:
-            vacancy_id = record.get('id')
+            # Handle both 'id' and 'vacancy_id' fields that might exist in the data
+            vacancy_id = record.get('id') or record.get('vacancy_id')
             
             # Skip if we've already processed this vacancy
             if vacancy_id in vacancy_ids:
@@ -183,26 +191,39 @@ def load_data_to_db():
             # Extract fields
             title = record.get('title', record.get('name', ''))
             employer = record.get('employer', record.get('company', ''))
-            area = record.get('area', record.get('location', '')).get('name', '') if record.get('area') else record.get('area', '')
+            # Handle area as string directly, not as object with .get() method
+            area = record.get('area', record.get('location', ''))
             description = record.get('description', record.get('snippet', ''))
             url = record.get('url', '')
             published_at_str = record.get('published_at', record.get('created_at', ''))
-            scraped_at_str = record.get('scraped_at', datetime.utcnow().isoformat())
+            scraped_at_str = record.get('scraped_at', datetime.now().isoformat())
             
-            # Parse salary
-            salary_raw = record.get('salary')
-            salary_from, salary_to, currency = parse_salary(salary_raw)
+            # Parse salary - handle both new and old field names
+            # If 'salary' field exists as dict, use it; otherwise construct from individual fields
+            salary_field = record.get('salary')
+            if salary_field and isinstance(salary_field, dict):
+                salary_from, salary_to, currency = parse_salary(salary_field)
+            else:
+                # Get individual salary fields
+                salary_from_raw = record.get('salary_from')
+                salary_to_raw = record.get('salary_to')
+                currency_raw = record.get('currency')
+                
+                # Convert to Decimal if they exist
+                salary_from = Decimal(str(salary_from_raw)) if salary_from_raw is not None else None
+                salary_to = Decimal(str(salary_to_raw)) if salary_to_raw is not None else None
+                currency = currency_raw
             
             # Convert dates
             try:
                 published_at = datetime.fromisoformat(published_at_str.replace('Z', '+00:00'))
             except ValueError:
-                published_at = datetime.utcnow()
+                published_at = datetime.now()
             
             try:
                 scraped_at = datetime.fromisoformat(scraped_at_str.replace('Z', '+00:00'))
             except ValueError:
-                scraped_at = datetime.utcnow()
+                scraped_at = datetime.now()
             
             # Create vacancy object
             vacancy = Vacancy(
